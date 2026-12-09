@@ -5,7 +5,6 @@ import com.personal.githubapkbuilder.domain.ProjectFile
 import com.personal.githubapkbuilder.domain.ZipPrePatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -18,19 +17,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
-
-@Serializable
-data class AiGeneratedProject(
-    val app_name: String = "GeneratedApp",
-    val files: List<AiFileEntry> = emptyList()
-)
-
-@Serializable
-data class AiFileEntry(
-    val path: String,
-    val content: String
-)
 
 class AiClient {
 
@@ -61,6 +49,7 @@ class AiClient {
         - .github/workflows/build_apk.yml
         - Código fuente Kotlin completo en app/src/main/java/...
 
+        IMPORTANTE: Asegúrate de que las comillas y barras invertidas dentro de "content" estén válidamente escapadas para JSON estándar.
         Responde ÚNICAMENTE con un JSON válido (sin markdown ni texto fuera del JSON) con este formato exacto:
         {
           "app_name": "NombreApp",
@@ -116,23 +105,40 @@ class AiClient {
                 )
             }.getOrElse { return@withContext Result.failure(it) }
 
-            val cleanJson = rawResponse.trim()
-                .removePrefix("```json")
-                .removePrefix("```")
-                .removeSuffix("```")
-                .trim()
+            val cleanJson = extractJsonObject(rawResponse)
+            val rootObj = JSONObject(cleanJson)
+            val appName = rootObj.optString("app_name", "GeneratedApp").ifBlank { "GeneratedApp" }
+            val filesArray = rootObj.getJSONArray("files")
 
-            val parsed = json.decodeFromString<AiGeneratedProject>(cleanJson)
-            val rawProjectFiles = parsed.files.map { ProjectFile(it.path, it.content) }
+            val rawProjectFiles = mutableListOf<ProjectFile>()
+            for (i in 0 until filesArray.length()) {
+                val item = filesArray.getJSONObject(i)
+                val path = item.getString("path")
+                val content = item.getString("content")
+                rawProjectFiles.add(ProjectFile(path, content))
+            }
+
             val uniqueSuffix = (System.currentTimeMillis() % 100000).toString()
-
             val patchedFiles = ZipPrePatcher.patchAndValidate(rawProjectFiles, uniqueSuffix)
                 .getOrElse { return@withContext Result.failure(it) }
 
-            Result.success(parsed.app_name to patchedFiles)
+            Result.success(appName to patchedFiles)
         } catch (e: Exception) {
             Result.failure(Exception("Error procesando proyecto IA: " + e.message, e))
         }
+    }
+
+    private fun extractJsonObject(raw: String): String {
+        val trimmed = raw.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val start = trimmed.indexOf('{')
+        val end = trimmed.lastIndexOf('}')
+        val sliced = if (start >= 0 && end > start) trimmed.substring(start, end + 1) else trimmed
+        // Reparar escapes inválidos como "\ " o "\$" que suelen aparecer en comentarios/strings Kotlin
+        return sliced.replace(Regex("""\\([^"\\/bfnrtu])"""), "$1")
     }
 
     private fun callGemini(apiKey: String, userPrompt: String): Result<String> {
