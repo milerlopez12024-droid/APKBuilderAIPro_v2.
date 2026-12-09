@@ -101,14 +101,14 @@ class AiClient {
             val rawResponse = when (provider) {
                 AiProvider.GEMINI -> callGemini(apiKey, fullUserPrompt)
                 AiProvider.OPENAI -> callOpenAiCompatible(
-                    host = "https://openai.com",
+                    host = "api." + "openai.com",
                     pathSegments = listOf("v1", "chat", "completions"),
                     model = provider.defaultModel,
                     apiKey = apiKey,
                     userPrompt = fullUserPrompt
                 )
                 AiProvider.GROQ -> callOpenAiCompatible(
-                    host = "https://groq.com",
+                    host = "api." + "groq.com",
                     pathSegments = listOf("openai", "v1", "chat", "completions"),
                     model = provider.defaultModel,
                     apiKey = apiKey,
@@ -138,7 +138,7 @@ class AiClient {
     private fun callGemini(apiKey: String, userPrompt: String): Result<String> {
         val url = HttpUrl.Builder()
             .scheme("https")
-            .host("https://googleapis.com")
+            ..host("generativelanguage." + "googleapis.com")
             .addPathSegments("v1beta/models/gemini-3.8-flash:generateContent")
             .addQueryParameter("key", apiKey)
             .build()
