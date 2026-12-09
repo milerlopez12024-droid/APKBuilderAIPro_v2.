@@ -28,7 +28,7 @@ jobs:
       - name: Apply Gradle & Kotlin Fixes
         run: |
           python3 - << 'EOF'
-          import pathlib, re
+          import pathlib
 
           toml = pathlib.Path("gradle/libs.versions.toml")
           if toml.exists():
@@ -48,8 +48,8 @@ jobs:
           zp = pathlib.Path("app/src/main/java/com/personal/githubapkbuilder/domain/ZipPrePatcher.kt")
           if zp.exists():
               z = zp.read_text()
-              z = re.sub(r'(?<!\\)\$\{applicationId\}', r'${"$"}{applicationId}', z)
-              z = re.sub(r'(?<!\\)\$applicationId', r'\$applicationId', z)
+              z = z.replace(r"\${applicationId}", "${'$'}{applicationId}")
+              z = z.replace("${applicationId}", "${'$'}{applicationId}")
               zp.write_text(z)
           EOF
           printf "org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n" > gradle.properties
