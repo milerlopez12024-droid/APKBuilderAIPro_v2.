@@ -138,7 +138,7 @@ class AiClient {
     private fun callGemini(apiKey: String, userPrompt: String): Result<String> {
         val url = HttpUrl.Builder()
             .scheme("https")
-            .host("https://googleapis.com")
+            .host("generativelanguage." + "googleapis.com")
             .addPathSegments("v1beta/models/gemini-3.8-flash:generateContent")
             .addQueryParameter("key", apiKey)
             .build()
