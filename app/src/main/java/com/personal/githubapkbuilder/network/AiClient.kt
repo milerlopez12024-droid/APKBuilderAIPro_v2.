@@ -52,7 +52,7 @@ class AiClient {
         - build.gradle.kts
         - gradle.properties
         - app/build.gradle.kts (con buildFeatures { compose = true })
-        - app/src/main/AndroidManifest.xml (con FileProvider usando android:authorities="${'$'}{applicationId}.provider")
+        - app/src/main/AndroidManifest.xml (con FileProvider usando android:authorities="''}{applicationId}.provider")
         - app/src/main/res/values/strings.xml
         - app/src/main/res/drawable/ic_launcher_background.xml
         - app/src/main/res/drawable/ic_launcher_foreground.xml
@@ -78,15 +78,15 @@ class AiClient {
     ): Result<Pair<String, List<ProjectFile>>> = withContext(Dispatchers.IO) {
         try {
             if (apiKey.isBlank()) {
-                return@withContext Result.failure(IllegalStateException("Configura tu API Key de ${provider.displayName}"))
+                return@withContext Result.failure(IllegalStateException("Configura tu API Key de \${provider.displayName}"))
             }
 
             val fullUserPrompt = buildString {
-                append("INSTRUCCIÓN DEL USUARIO:\n$prompt\n")
+                append("INSTRUCCIÓN DEL USUARIO:\n\$prompt\n")
                 if (baseZipFiles.isNotEmpty()) {
                     append("\nARCHIVOS DEL PROYECTO BASE A PARCHAR/MODIFICAR:\n")
                     baseZipFiles.take(35).forEach { file ->
-                        append("--- FILE: ${file.path} ---\n${file.content}\n")
+                        append("--- FILE: \({file.path} ---\n\){file.content}\n")
                     }
                 }
             }
@@ -127,7 +127,7 @@ class AiClient {
     }
 
     private fun callGemini(apiKey: String, userPrompt: String): Result<String> {
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/${AiProvider.GEMINI.defaultModel}:generateContent?key=$apiKey"
+        val url = "https://googleapis.com"
         val bodyJson = buildJsonObject {
             put("systemInstruction", buildJsonObject {
                 put("parts", buildJsonArray {
@@ -201,7 +201,7 @@ class AiClient {
             val text = root["choices"]?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("message")?.jsonObject
                 ?.get("content")?.jsonPrimitive?.content
-                ?: return Result.failure(Exception("Respuesta vacía del proveedor IA"))
+                ?: return Result.failure(Exception("Respuesta vacía del modelo"))
             return Result.success(text)
         }
     }
