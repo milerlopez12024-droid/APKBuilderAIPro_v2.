@@ -78,15 +78,21 @@ class AiClient {
     ): Result<Pair<String, List<ProjectFile>>> = withContext(Dispatchers.IO) {
         try {
             if (apiKey.isBlank()) {
-                return@withContext Result.failure(IllegalStateException("Configura tu API Key de \${provider.displayName}"))
+                return@withContext Result.failure(IllegalStateException("Configura tu API Key de " + provider.displayName))
             }
 
             val fullUserPrompt = buildString {
-                append("INSTRUCCIÓN DEL USUARIO:\n\$prompt\n")
+                append("INSTRUCCIÓN DEL USUARIO:\n")
+                append(prompt)
+                append("\n")
                 if (baseZipFiles.isNotEmpty()) {
                     append("\nARCHIVOS DEL PROYECTO BASE A PARCHAR/MODIFICAR:\n")
                     baseZipFiles.take(35).forEach { file ->
-                        append("--- FILE: \({file.path} ---\n\){file.content}\n")
+                        append("--- FILE: ")
+                        append(file.path)
+                        append(" ---\n")
+                        append(file.content)
+                        append("\n")
                     }
                 }
             }
@@ -94,13 +100,13 @@ class AiClient {
             val rawResponse = when (provider) {
                 AiProvider.GEMINI -> callGemini(apiKey, fullUserPrompt)
                 AiProvider.OPENAI -> callOpenAiCompatible(
-                    url = "https://openai.com",
+                    url = "https://" + "https://openai.com",
                     model = provider.defaultModel,
                     apiKey = apiKey,
                     userPrompt = fullUserPrompt
                 )
                 AiProvider.GROQ -> callOpenAiCompatible(
-                    url = "https://groq.com",
+                    url = "https://" + "https://groq.com",
                     model = provider.defaultModel,
                     apiKey = apiKey,
                     userPrompt = fullUserPrompt
@@ -122,12 +128,12 @@ class AiClient {
 
             Result.success(parsed.app_name to patchedFiles)
         } catch (e: Exception) {
-            Result.failure(Exception("Error procesando proyecto IA: ${e.message}", e))
+            Result.failure(Exception("Error procesando proyecto IA: " + e.message, e))
         }
     }
 
     private fun callGemini(apiKey: String, userPrompt: String): Result<String> {
-        val url = "https://googleapis.com"
+        val baseUrl = "https://" + "https://googleapis.com" + apiKey
         val bodyJson = buildJsonObject {
             put("systemInstruction", buildJsonObject {
                 put("parts", buildJsonArray {
@@ -149,13 +155,13 @@ class AiClient {
         }.toString()
 
         val req = Request.Builder()
-            .url(url)
+            .url(baseUrl)
             .post(bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
 
         client.newCall(req).execute().use { res ->
             val str = res.body?.string() ?: ""
-            if (!res.isSuccessful) return Result.failure(Exception("Gemini HTTP ${res.code}: $str"))
+            if (!res.isSuccessful) return Result.failure(Exception("Gemini HTTP " + res.code + ": " + str))
             val root = json.parseToJsonElement(str).jsonObject
             val text = root["candidates"]?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("content")?.jsonObject
@@ -190,13 +196,13 @@ class AiClient {
 
         val req = Request.Builder()
             .url(url)
-            .header("Authorization", "Bearer $apiKey")
+            .header("Authorization", "Bearer " + apiKey)
             .post(bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
 
         client.newCall(req).execute().use { res ->
             val str = res.body?.string() ?: ""
-            if (!res.isSuccessful) return Result.failure(Exception("API HTTP ${res.code}: $str"))
+            if (!res.isSuccessful) return Result.failure(Exception("API HTTP " + res.code + ": " + str))
             val root = json.parseToJsonElement(str).jsonObject
             val text = root["choices"]?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("message")?.jsonObject
