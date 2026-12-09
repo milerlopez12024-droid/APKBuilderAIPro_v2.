@@ -94,13 +94,13 @@ class AiClient {
             val rawResponse = when (provider) {
                 AiProvider.GEMINI -> callGemini(apiKey, fullUserPrompt)
                 AiProvider.OPENAI -> callOpenAiCompatible(
-                    url = "https://api.openai.com/v1/chat/completions",
+                    url = "https://openai.com",
                     model = provider.defaultModel,
                     apiKey = apiKey,
                     userPrompt = fullUserPrompt
                 )
                 AiProvider.GROQ -> callOpenAiCompatible(
-                    url = "https://api.groq.com/openai/v1/chat/completions",
+                    url = "https://groq.com",
                     model = provider.defaultModel,
                     apiKey = apiKey,
                     userPrompt = fullUserPrompt
