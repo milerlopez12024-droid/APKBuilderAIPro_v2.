@@ -83,7 +83,7 @@ object ZipPrePatcher {
             .replace("targetSdkVersion(", "targetSdk = ")
             .replace("minSdkVersion(", "minSdk = ")
 
-        val appIdRegex = Regex("""applicationId\s*=\s*"([^"]+)"""")
+        val appIdRegex = Regex("""applicationId\s*=\s*["']([^"']+)["']""")
         appGradle = if (appIdRegex.containsMatchIn(appGradle)) {
             appGradle.replace(appIdRegex) { match ->
                 val baseId = match.groupValues[1].substringBefore(".build")
@@ -102,8 +102,8 @@ object ZipPrePatcher {
 
         var manifest = fileMap[manifestKey]!!
         manifest = manifest.replace(
-            Regex("""android:authorities="[^"]+""""),
-            """android:authorities="\${applicationId}.provider""""
+            Regex("""android:authorities=["'][^"']+["']"""),
+            """android:authorities="${'$'}{applicationId}.provider""""
         )
         fileMap[manifestKey] = manifest
 
@@ -121,7 +121,7 @@ object ZipPrePatcher {
         if (!fileMap.containsKey(bgIconKey)) {
             fileMap[bgIconKey] = """
                 <?xml version="1.0" encoding="utf-8"?>
-                <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                <vector xmlns:android="http://android.com"
                     android:width="108dp"
                     android:height="108dp"
                     android:viewportWidth="108"
@@ -135,7 +135,7 @@ object ZipPrePatcher {
         if (!fileMap.containsKey(fgIconKey)) {
             fileMap[fgIconKey] = """
                 <?xml version="1.0" encoding="utf-8"?>
-                <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                <vector xmlns:android="http://android.com"
                     android:width="108dp"
                     android:height="108dp"
                     android:viewportWidth="108"
@@ -146,14 +146,20 @@ object ZipPrePatcher {
         }
 
         val anydpiKey = "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
+        val adaptiveIconXml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <adaptive-icon xmlns:android="http://android.com">
+                <background android:drawable="@drawable/ic_launcher_background" />
+                <foreground android:drawable="@drawable/ic_launcher_foreground" />
+            </adaptive-icon>
+        """.trimIndent()
+
         if (!fileMap.containsKey(anydpiKey)) {
-            fileMap[anydpiKey] = """
-                <?xml version="1.0" encoding="utf-8"?>
-                <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-                    <background android:drawable="@drawable/ic_launcher_background" />
-                    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-                </adaptive-icon>
-            """.trimIndent()
+            fileMap[anydpiKey] = adaptiveIconXml
+        }
+        val anydpiRoundKey = "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+        if (!fileMap.containsKey(anydpiRoundKey)) {
+            fileMap[anydpiRoundKey] = adaptiveIconXml
         }
 
         if (!fileMap.containsKey("gradle.properties")) {
