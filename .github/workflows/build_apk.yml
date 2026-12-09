@@ -1,78 +1,27 @@
-name: Build Android Debug APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    name: Assemble Debug APK
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21 (Temurin)
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
       - name: Apply Gradle & Kotlin Fixes
         run: |
-          # 1. Corregir dependencia de material-icons-extended
-          if [ -f "gradle/libs.versions.toml" ]; then
-            sed -i 's/androidx\.compose\.material\.icons/androidx.compose.material/g' gradle/libs.versions.toml
-            sed -i 's/name = "icons-extended"/name = "material-icons-extended"/g' gradle/libs.versions.toml
-            sed -i 's/:icons-extended/:material-icons-extended/g' gradle/libs.versions.toml
-          fi
-          if [ -f "app/build.gradle.kts" ]; then
-            sed -i 's/androidx\.compose\.material\.icons:icons-extended/androidx.compose.material:material-icons-extended/g' app/build.gradle.kts
-            sed -i 's/libs\.androidx\.ui\.tooling-preview/libs.androidx.ui.tooling.preview/g' app/build.gradle.kts
-          fi
+          python3 -c '
+          import pathlib
 
-          # 2. Corregir referencia sin escapar $applicationId en ZipPrePatcher.kt
-          ZIP_PATCHER="app/src/main/java/com/personal/githubapkbuilder/domain/ZipPrePatcher.kt"
-          if [ -f "$ZIP_PATCHER" ]; then
-            sed -i 's/\$applicationId/\\$applicationId/g' "$ZIP_PATCHER"
-            sed -i 's/\\\\\$applicationId/\\$applicationId/g' "$ZIP_PATCHER"
-          fi
+          toml = pathlib.Path("gradle/libs.versions.toml")
+          if toml.exists():
+              t = toml.read_text()
+              t = t.replace("androidx.compose.material.icons", "androidx.compose.material")
+              t = t.replace("name = \"icons-extended\"", "name = \"material-icons-extended\"")
+              t = t.replace(":icons-extended", ":material-icons-extended")
+              toml.write_text(t)
 
-          # 3. Configuración de memoria de Gradle
+          gradle = pathlib.Path("app/build.gradle.kts")
+          if gradle.exists():
+              g = gradle.read_text()
+              g = g.replace("androidx.compose.material.icons:icons-extended", "androidx.compose.material:material-icons-extended")
+              g = g.replace("libs.androidx.ui.tooling-preview", "libs.androidx.ui.tooling.preview")
+              gradle.write_text(g)
+
+          zp = pathlib.Path("app/src/main/java/com/personal/githubapkbuilder/domain/ZipPrePatcher.kt")
+          if zp.exists():
+              z = zp.read_text()
+              z = z.replace("$applicationId", "\\$applicationId").replace("\\\\$applicationId", "\\$applicationId")
+              zp.write_text(z)
+          '
           printf "org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n" > gradle.properties
-
-      - name: Ensure Gradle Wrapper & Debug Keystore
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ ! -f "./gradlew" ]; then
-            gradle wrapper --gradle-version 8.9
-          fi
-          chmod +x ./gradlew
-          mkdir -p app
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/debug.keystore
-          else
-            keytool -genkeypair -v -keystore app/debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: APKBuilderAIPro-v2-debug
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
