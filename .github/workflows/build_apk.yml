@@ -25,6 +25,22 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Apply Gradle Fixes & Ensure Resources
+        run: |
+          # 1. Corregir dependencia de material-icons-extended en libs.versions.toml y build.gradle.kts
+          if [ -f "gradle/libs.versions.toml" ]; then
+            sed -i 's/androidx\.compose\.material\.icons/androidx.compose.material/g' gradle/libs.versions.toml
+            sed -i 's/name = "icons-extended"/name = "material-icons-extended"/g' gradle/libs.versions.toml
+            sed -i 's/:icons-extended/:material-icons-extended/g' gradle/libs.versions.toml
+          fi
+          if [ -f "app/build.gradle.kts" ]; then
+            sed -i 's/androidx\.compose\.material\.icons:icons-extended/androidx.compose.material:material-icons-extended/g' app/build.gradle.kts
+            sed -i 's/libs\.androidx\.ui\.tooling-preview/libs.androidx.ui.tooling.preview/g' app/build.gradle.kts
+          fi
+
+          # 2. Asegurar memoria suficiente y flags de AndroidX en gradle.properties
+          printf "org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n" > gradle.properties
+
       - name: Ensure Gradle Wrapper & Debug Keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -33,6 +49,7 @@ jobs:
             gradle wrapper --gradle-version 8.9
           fi
           chmod +x ./gradlew
+          mkdir -p app
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/debug.keystore
           else
