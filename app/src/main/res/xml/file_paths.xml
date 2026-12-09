@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="apks"
+        path="apks/" />
+    <cache-path
+        name="base_zips"
+        path="base_zips/" />
+    <external-files-path
+        name="external_apks"
+        path="apks/" />
+</paths>
