@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -100,13 +101,15 @@ class AiClient {
             val rawResponse = when (provider) {
                 AiProvider.GEMINI -> callGemini(apiKey, fullUserPrompt)
                 AiProvider.OPENAI -> callOpenAiCompatible(
-                    url = "https://" + "https://openai.com",
+                    host = "https://openai.com",
+                    pathSegments = listOf("v1", "chat", "completions"),
                     model = provider.defaultModel,
                     apiKey = apiKey,
                     userPrompt = fullUserPrompt
                 )
                 AiProvider.GROQ -> callOpenAiCompatible(
-                    url = "https://" + "https://groq.com",
+                    host = "https://groq.com",
+                    pathSegments = listOf("openai", "v1", "chat", "completions"),
                     model = provider.defaultModel,
                     apiKey = apiKey,
                     userPrompt = fullUserPrompt
@@ -133,7 +136,13 @@ class AiClient {
     }
 
     private fun callGemini(apiKey: String, userPrompt: String): Result<String> {
-        val baseUrl = "https://" + "https://googleapis.com" + apiKey
+        val url = HttpUrl.Builder()
+            .scheme("https")
+            .host("https://googleapis.com")
+            .addPathSegments("v1beta/models/gemini-3.8-flash:generateContent")
+            .addQueryParameter("key", apiKey)
+            .build()
+
         val bodyJson = buildJsonObject {
             put("systemInstruction", buildJsonObject {
                 put("parts", buildJsonArray {
@@ -155,7 +164,7 @@ class AiClient {
         }.toString()
 
         val req = Request.Builder()
-            .url(baseUrl)
+            .url(url)
             .post(bodyJson.toRequestBody("application/json".toMediaType()))
             .build()
 
@@ -173,11 +182,18 @@ class AiClient {
     }
 
     private fun callOpenAiCompatible(
-        url: String,
+        host: String,
+        pathSegments: List<String>,
         model: String,
         apiKey: String,
         userPrompt: String
     ): Result<String> {
+        val urlBuilder = HttpUrl.Builder()
+            .scheme("https")
+            .host(host)
+        pathSegments.forEach { urlBuilder.addPathSegment(it) }
+        val url = urlBuilder.build()
+
         val bodyJson = buildJsonObject {
             put("model", model)
             put("temperature", 0.2)
